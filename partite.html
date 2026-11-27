@@ -129,6 +129,13 @@ dialog::backdrop{background:rgba(8,14,24,.55)}
 .step{display:grid;grid-template-columns:44px 36px 44px;align-items:center;text-align:center}
 .step button{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font:700 22px/1 var(--font-body);cursor:pointer}
 .step output{font:700 26px/1 var(--font-display);font-variant-numeric:tabular-nums}
+.prow.simple{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who pres"}
+.prow[data-p="x"] .who{opacity:.55}
+.tempo{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px}
+.tempo-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.tbadge,.mr .tp{font-size:12px;color:var(--muted)}
+.fres{display:flex;align-items:baseline;justify-content:center;gap:10px;margin-top:14px}
+.fres b{font:700 34px/1 var(--font-display);font-variant-numeric:tabular-nums}
 @media (max-width:440px){
   .prow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who who" "pres step"}
   .pbtn{width:100%}
@@ -174,6 +181,8 @@ dialog::backdrop{background:rgba(8,14,24,.55)}
     <div class="tile"><b id="t-rec">–</b><span>Vinte · pari · perse</span></div>
     <div class="tile"><b id="t-gf">–</b><span>Goal fatti – subiti</span></div>
     <div class="tile"><b id="t-pres">0</b><span>Presenti a partita</span></div>
+    <div class="tile"><b id="t-all">0</b><span>Allenamenti</span></div>
+    <div class="tile"><b id="t-allp">–</b><span>Presenza allenamenti</span></div>
   </div>
 
   <main class="layout">
@@ -192,6 +201,15 @@ dialog::backdrop{background:rgba(8,14,24,.55)}
         </div>
         <ul class="list" id="mlist"></ul>
       </section>
+
+      <section class="panel" aria-labelledby="h-all">
+        <div class="panel-head">
+          <h2 id="h-all">Allenamenti</h2>
+          <button type="button" class="btn small primary" id="new-train">Nuovo allenamento</button>
+        </div>
+        <p class="hint">Un nuovo allenamento parte con tutti presenti: tocca solo i bambini assenti.</p>
+        <ul class="list" id="tlist"></ul>
+      </section>
     </div>
 
     <div class="col">
@@ -203,11 +221,12 @@ dialog::backdrop{background:rgba(8,14,24,.55)}
         <div class="seg sortbar" id="sortbar" role="radiogroup" aria-label="Ordina per">
           <button type="button" role="radio" aria-checked="true" data-v="nome">Nome</button>
           <button type="button" role="radio" aria-checked="false" data-v="goal">Goal</button>
-          <button type="button" role="radio" aria-checked="false" data-v="pres">Presenze</button>
+          <button type="button" role="radio" aria-checked="false" data-v="pres">Partite</button>
+          <button type="button" role="radio" aria-checked="false" data-v="all">Allenam.</button>
         </div>
         <div class="tw">
           <table>
-            <thead><tr><th scope="col">Giocatore</th><th scope="col">Presenze</th><th scope="col">Goal</th></tr></thead>
+            <thead><tr><th scope="col">Giocatore</th><th scope="col">Partite</th><th scope="col">Allenam.</th><th scope="col">Goal</th></tr></thead>
             <tbody id="stats"></tbody>
           </table>
         </div>
@@ -216,7 +235,8 @@ dialog::backdrop{background:rgba(8,14,24,.55)}
 
       <section class="panel" aria-labelledby="h-bk">
         <h2 id="h-bk">Backup</h2>
-        <p class="hint">I dati restano solo su questo dispositivo. Il file di backup contiene rosa, foto, logo e partite ed è lo stesso della pagina Formazioni.</p>
+        <p class="hint">I dati restano solo su questo dispositivo. Il file di backup contiene rosa, foto, logo, partite e allenamenti ed è lo stesso della pagina Formazioni. Su iPhone scegli “Salva su File”.</p>
+        <p class="hint" id="bk-last"></p>
         <div class="two">
           <button type="button" class="btn" id="bk-save">Salva backup</button>
           <button type="button" class="btn" id="bk-load">Ripristina</button>
@@ -245,6 +265,13 @@ dialog::backdrop{background:rgba(8,14,24,.55)}
     </fieldset>
     <fieldset>
       <legend>Risultato</legend>
+      <div class="seg" id="e-tempi" role="radiogroup" aria-label="Suddivisione in tempi">
+        <button type="button" role="radio" aria-checked="true" data-v="0">Intera</button>
+        <button type="button" role="radio" aria-checked="false" data-v="2">2 tempi</button>
+        <button type="button" role="radio" aria-checked="false" data-v="3">3 tempi</button>
+        <button type="button" role="radio" aria-checked="false" data-v="4">4 tempi</button>
+      </div>
+      <div id="plain">
       <div class="score" id="score">
         <div class="side"><span class="sl">Noi</span>
           <div class="step">
@@ -259,6 +286,17 @@ dialog::backdrop{background:rgba(8,14,24,.55)}
             <output id="s-gs" aria-label="Goal subiti">–</output>
             <button type="button" data-side="gs" data-act="plus" aria-label="Un goal in più per gli avversari">+</button>
           </div></div>
+      </div>
+      </div>
+      <div id="tempi-box" hidden>
+        <div id="trows"></div>
+        <p class="hint" style="margin-top:12px">Risultato finale della partita</p>
+        <div class="seg" id="e-modo" role="radiogroup" aria-label="Come si calcola il risultato finale">
+          <button type="button" role="radio" aria-checked="true" data-v="goal">Totale goal</button>
+          <button type="button" role="radio" aria-checked="false" data-v="punti">Punti dei tempi (FIGC)</button>
+        </div>
+        <div class="fres"><span class="sl">Noi – Loro</span><b id="f-res">–</b></div>
+        <p class="hint" id="f-note" style="text-align:center"></p>
       </div>
       <div class="panel-actions" style="margin-top:12px;justify-content:center">
         <button type="button" class="btn small" id="use-kids">Usa i goal dei bambini</button>
@@ -283,13 +321,39 @@ dialog::backdrop{background:rgba(8,14,24,.55)}
   </div>
 </dialog>
 
+<dialog id="tdlg" aria-labelledby="tdlg-title">
+  <div class="sheet-head">
+    <h2 id="tdlg-title">Allenamento</h2>
+    <button type="button" class="btn small primary" id="tr-done">Fatto</button>
+  </div>
+  <div class="sheet-body">
+    <label for="tr-data">Data</label>
+    <input id="tr-data" type="date">
+    <label for="tr-note">Note</label>
+    <input id="tr-note" type="text" autocomplete="off" placeholder="Facoltative (es. campo, tema)">
+    <div class="sub">
+      <h3>Presenze</h3>
+      <span class="hint" id="tr-count" style="margin:0"></span>
+    </div>
+    <div class="panel-actions" style="margin-top:10px">
+      <button type="button" class="btn small" id="tr-in">Tutti presenti</button>
+      <button type="button" class="btn small" id="tr-out">Tutti assenti</button>
+    </div>
+    <div id="tr-rows" role="list"></div>
+  </div>
+  <div class="sheet-foot">
+    <button type="button" class="btn danger small" id="tr-del">Elimina allenamento</button>
+    <span class="hint" style="margin:0">Tocca un bambino per segnarlo assente.</span>
+  </div>
+</dialog>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 (function(){
 'use strict';
 
 var TIPI={amichevole:'Amichevole',campionato:'Campionato',torneo:'Torneo'};
-var KP='formazioni.players.v1',KM='formazioni.match.v1',KT='formazioni.team.v1',KL='formazioni.logo.v1',KG='formazioni.matches.v1';
+var KP='formazioni.players.v1',KM='formazioni.match.v1',KT='formazioni.team.v1',KL='formazioni.logo.v1',KG='formazioni.matches.v1',KA='formazioni.trainings.v1',KB='formazioni.lastbackup.v1';
 var $=function(id){return document.getElementById(id);};
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function str(v){return typeof v==='string'?v:'';}
@@ -301,7 +365,7 @@ function writeLS(k,v){
 var toastTimer=null;
 function toast(msg){
   var t=$('toast');t.textContent=msg;t.hidden=false;
-  clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.hidden=true;},3600);
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.hidden=true;},4200);
 }
 function twoStep(btn,armedLabel,action){
   var base=btn.textContent,timer=null;
@@ -314,16 +378,41 @@ function twoStep(btn,armedLabel,action){
     clearTimeout(timer);btn.dataset.arm='0';btn.textContent=base;action();
   });
 }
+/* Download classico. Il collegamento resta valido a lungo: Safari su iPhone scarica in modo differito
+   e un collegamento revocato troppo presto fa fallire il download. */
 function saveBlob(blob,name){
-  var a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);a.download=name;a.hidden=true;
+  var url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=name;a.rel='noopener';a.style.display='none';
   document.body.appendChild(a);a.click();
-  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);
+  setTimeout(function(){URL.revokeObjectURL(url);a.remove();},60000);
+}
+/* Salva un file: prima il foglio di condivisione del telefono (su iPhone "Salva su File"),
+   poi, se non disponibile, il download normale. Risolve 'shared', 'download' oppure 'abort'. */
+function deliverFile(blob,name,types){
+  return new Promise(function(resolve,reject){
+    try{
+      if(navigator.share&&navigator.canShare){
+        var kinds=types||[blob.type];
+        for(var i=0;i<kinds.length;i++){
+          var f=new File([blob],name,{type:kinds[i]});
+          if(navigator.canShare({files:[f]})){
+            navigator.share({files:[f],title:name}).then(function(){resolve('shared');},function(err){
+              if(err&&err.name==='AbortError'){resolve('abort');return;}
+              try{saveBlob(blob,name);resolve('download');}catch(e2){reject(e2);}
+            });
+            return;
+          }
+        }
+      }
+    }catch(e){}
+    try{saveBlob(blob,name);resolve('download');}catch(e3){reject(e3);}
+  });
 }
 function newId(){return 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function okId(s){return typeof s==='string'&&/^[A-Za-z0-9_-]{1,60}$/.test(s);}
 function dmy(iso){if(!iso)return 'Senza data';var p=iso.split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:iso;}
-function todayIso(){var d=new Date(),p=function(n){return (n<10?'0':'')+n;};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function z2(n){return (n<10?'0':'')+n;}
+function todayIso(){var d=new Date();return d.getFullYear()+'-'+z2(d.getMonth()+1)+'-'+z2(d.getDate());}
 
 /* ---------- dati condivisi con la pagina Formazioni ---------- */
 function cleanPlayer(p){
@@ -341,31 +430,93 @@ function score(v){
   if(v===null||v===undefined||v==='')return null;
   var n=Math.floor(+v);return (isFinite(n)&&n>=0)?Math.min(n,99):null;
 }
+
+/* ---------- risultato: intero oppure a tempi ---------- */
+function blankT(){return [0,1,2,3].map(function(){return {gf:null,gs:null};});}
+/* In un tempo chi segna di più prende 1 punto, in caso di pareggio 1 punto a testa. */
+function tempoPts(x){
+  if(!x||x.gf==null||x.gs==null)return null;
+  return x.gf>x.gs?[1,0]:(x.gf<x.gs?[0,1]:[1,1]);
+}
+function tempoTotals(m,mode){
+  var f=0,s=0,any=false;
+  for(var i=0;i<m.tempi;i++){
+    var x=m.t[i];if(x.gf==null||x.gs==null)continue;
+    any=true;
+    if(mode==='punti'){var p=tempoPts(x);f+=p[0];s+=p[1];}else{f+=x.gf;s+=x.gs;}
+  }
+  return any?{f:f,s:s}:null;
+}
+/* Con i tempi attivi il risultato finale (gf, gs) si calcola dai tempi. */
+function recompute(m){
+  if(!m.tempi)return;
+  var r=tempoTotals(m,m.modo);m.gf=r?r.f:null;m.gs=r?r.s:null;
+}
+/* Goal veri della squadra e degli avversari, anche quando il finale è espresso in punti. */
+function realGoals(m){
+  if(m.tempi)return tempoTotals(m,'goal');
+  return (m.gf==null||m.gs==null)?null:{f:m.gf,s:m.gs};
+}
+function tempiStr(m,dash){
+  if(!m.tempi)return '';
+  var any=false,parts=[];
+  for(var i=0;i<m.tempi;i++){
+    var x=m.t[i],ok=x.gf!=null&&x.gs!=null;
+    if(ok)any=true;
+    parts.push(ok?x.gf+'-'+x.gs:(dash||'–'));
+  }
+  return any?parts.join(' · '):'';
+}
 function outcome(m){return m.gf==null||m.gs==null?'':(m.gf>m.gs?'V':(m.gf<m.gs?'P':'N'));}
+function blankMatch(){
+  return {id:newId(),data:'',avversario:'',tipo:'',note:'',gf:null,gs:null,tempi:0,modo:'goal',t:blankT(),pres:{},goal:{}};
+}
 function cleanMatch(m){
   if(!m||typeof m!=='object')return null;
-  var out={id:okId(m.id)?m.id:newId(),data:str(m.data),avversario:str(m.avversario),tipo:TIPI[m.tipo]?m.tipo:'',note:str(m.note),gf:score(m.gf),gs:score(m.gs),pres:{},goal:{}};
+  var tt=Array.isArray(m.t)?m.t:[],t=blankT();
+  for(var i=0;i<4;i++){var x=tt[i];if(x&&typeof x==='object'){t[i].gf=score(x.gf);t[i].gs=score(x.gs);}}
+  var tempi=(+m.tempi===2||+m.tempi===3||+m.tempi===4)?+m.tempi:0;
+  var out={id:okId(m.id)?m.id:newId(),data:str(m.data),avversario:str(m.avversario),tipo:TIPI[m.tipo]?m.tipo:'',note:str(m.note),
+    gf:score(m.gf),gs:score(m.gs),tempi:tempi,modo:m.modo==='punti'?'punti':'goal',t:t,pres:{},goal:{}};
   var pr=m.pres&&typeof m.pres==='object'?m.pres:{},gl=m.goal&&typeof m.goal==='object'?m.goal:{};
   Object.keys(pr).forEach(function(k){if(pr[k])out.pres[k]=1;});
   Object.keys(gl).forEach(function(k){var n=Math.floor(+gl[k]);if(n>0){out.goal[k]=Math.min(n,30);out.pres[k]=1;}});
+  recompute(out);
   return out;
 }
-var players=[],team={club:'',categoria:'',tecnico:'',dirigente:''},logo=null,matches=[];
+/* Allenamento: pres[idGiocatore] = 1 presente, 0 assente. Chi non compare non era ancora in rosa e non viene conteggiato. */
+function cleanTraining(t){
+  if(!t||typeof t!=='object')return null;
+  var out={id:okId(t.id)?t.id:newId(),data:str(t.data),note:str(t.note),pres:{}};
+  var pr=t.pres&&typeof t.pres==='object'?t.pres:{};
+  Object.keys(pr).forEach(function(k){
+    var v=pr[k];
+    if(v===1||v===true||v==='1')out.pres[k]=1;
+    else if(v===0||v===false||v==='0')out.pres[k]=0;
+  });
+  return out;
+}
+
+var players=[],team={club:'',categoria:'',tecnico:'',dirigente:''},logo=null,matches=[],trainings=[];
 function sortPlayers(){players.sort(function(a,b){return a.cognome.localeCompare(b.cognome,'it')||a.nome.localeCompare(b.nome,'it');});}
-function sortMatches(){
-  matches.sort(function(a,b){
+function sortDesc(list){
+  list.sort(function(a,b){
     var ka=a.data||'9999-99-99',kb=b.data||'9999-99-99';
     return ka<kb?1:ka>kb?-1:(a.id<b.id?1:a.id>b.id?-1:0);
   });
 }
+function sortMatches(){sortDesc(matches);}
+function sortTrainings(){sortDesc(trainings);}
 function load(){
   players=(readLS(KP)||[]).map(cleanPlayer).filter(Boolean);sortPlayers();
   var t=readLS(KT);
   Object.keys(team).forEach(function(k){team[k]=(t&&typeof t==='object')?str(t[k]):'';});
   logo=cleanLogo(readLS(KL));
   matches=(readLS(KG)||[]).map(cleanMatch).filter(Boolean);sortMatches();
+  trainings=(readLS(KA)||[]).map(cleanTraining).filter(Boolean);sortTrainings();
 }
 function saveMatches(){return writeLS(KG,matches);}
+function saveTrainings(){return writeLS(KA,trainings);}
 function find(id){return players.filter(function(p){return p.id===id;})[0];}
 
 /* ---------- intestazione ---------- */
@@ -376,22 +527,37 @@ function paintHead(){
   if(logo){im.src=logo.d;im.hidden=false;}else{im.removeAttribute('src');im.hidden=true;}
 }
 
-/* ---------- riepilogo, elenco e statistiche ---------- */
+/* ---------- riepilogo ---------- */
 function presentCount(m){return players.filter(function(p){return m.pres[p.id];}).length;}
 function goalCount(m){return Object.keys(m.goal).reduce(function(s,k){return s+m.goal[k];},0);}
+function trainCount(t){
+  var pr=0,tot=0;
+  players.forEach(function(p){var v=t.pres[p.id];if(v===1||v===0){tot++;if(v===1)pr++;}});
+  return {pr:pr,tot:tot};
+}
+function trainStats(){
+  var pr=0,tot=0;
+  trainings.forEach(function(t){var c=trainCount(t);pr+=c.pr;tot+=c.tot;});
+  return {pr:pr,tot:tot};
+}
 function renderSummary(){
-  var n=matches.length,pres=0,v=0,d=0,p=0,gf=0,gs=0,played=0;
+  var n=matches.length,pres=0,v=0,d=0,p=0,gf=0,gs=0,played=0,gp=0;
   matches.forEach(function(m){
     pres+=presentCount(m);
-    var o=outcome(m);if(!o)return;
-    played++;gf+=m.gf;gs+=m.gs;
-    if(o==='V')v++;else if(o==='N')d++;else p++;
+    var o=outcome(m);
+    if(o){played++;if(o==='V')v++;else if(o==='N')d++;else p++;}
+    var rg=realGoals(m);if(rg){gp++;gf+=rg.f;gs+=rg.s;}
   });
   $('t-partite').textContent=n;
   $('t-rec').textContent=played?v+' · '+d+' · '+p:'–';
-  $('t-gf').textContent=played?gf+' – '+gs:'–';
+  $('t-gf').textContent=gp?gf+' – '+gs:'–';
   $('t-pres').textContent=n?(Math.round(pres/n*10)/10).toString().replace('.',','):'0';
+  var ta=trainStats();
+  $('t-all').textContent=trainings.length;
+  $('t-allp').textContent=ta.tot?Math.round(100*ta.pr/ta.tot)+'%':'–';
 }
+
+/* ---------- elenchi ---------- */
 function renderMatches(){
   var ul=$('mlist');ul.textContent='';
   if(!matches.length){ul.appendChild(el('li','empty','Nessuna partita registrata. Tocca “Nuova partita” oppure “Dalla formazione”.'));return;}
@@ -405,11 +571,33 @@ function renderMatches(){
     b.appendChild(mt);
     var np=presentCount(m),ng=goalCount(m);
     b.appendChild(el('span','mn',np+(np===1?' presente':' presenti')+' · '+ng+' goal dei bambini'));
-    var oc=outcome(m);
-    if(oc){
-      var r=el('span','mr o-'+oc);
-      r.appendChild(el('b',null,m.gf+' – '+m.gs));
-      r.appendChild(el('small',null,{V:'Vinta',N:'Pari',P:'Persa'}[oc]));
+    var oc=outcome(m),ts=tempiStr(m);
+    if(oc||ts){
+      var r=el('span','mr'+(oc?' o-'+oc:''));
+      if(oc){
+        r.appendChild(el('b',null,m.gf+' – '+m.gs));
+        r.appendChild(el('small',null,{V:'Vinta',N:'Pari',P:'Persa'}[oc]+(m.tempi&&m.modo==='punti'?' · punti':'')));
+      }
+      if(ts)r.appendChild(el('small','tp','tempi '+ts));
+      b.appendChild(r);
+    }
+    li.appendChild(b);ul.appendChild(li);
+  });
+}
+function renderTrainings(){
+  var ul=$('tlist');ul.textContent='';
+  if(!trainings.length){ul.appendChild(el('li','empty','Nessun allenamento registrato. Tocca “Nuovo allenamento”: parte con tutti presenti.'));return;}
+  trainings.forEach(function(t){
+    var li=el('li');
+    var b=el('button','mcard');b.type='button';b.dataset.tid=t.id;
+    b.appendChild(el('span','md',dmy(t.data)));
+    var mt=el('span','mt');mt.appendChild(el('strong',null,t.note||'Allenamento'));b.appendChild(mt);
+    var c=trainCount(t);
+    b.appendChild(el('span','mn',c.tot?c.pr+(c.pr===1?' presente su ':' presenti su ')+c.tot:'Nessun bambino conteggiato'));
+    if(c.tot){
+      var r=el('span','mr');
+      r.appendChild(el('b',null,Math.round(100*c.pr/c.tot)+'%'));
+      r.appendChild(el('small',null,'presenze'));
       b.appendChild(r);
     }
     li.appendChild(b);ul.appendChild(li);
@@ -418,12 +606,14 @@ function renderMatches(){
 var sortBy='nome';
 function statRows(){
   var rows=players.map(function(p){
-    var pr=0,gl=0;
+    var pr=0,gl=0,ap=0,at=0;
     matches.forEach(function(m){if(m.pres[p.id])pr++;gl+=m.goal[p.id]||0;});
-    return {p:p,pr:pr,gl:gl};
+    trainings.forEach(function(t){var v=t.pres[p.id];if(v===1||v===0){at++;if(v===1)ap++;}});
+    return {p:p,pr:pr,gl:gl,ap:ap,at:at,ar:at?ap/at:-1};
   });
   if(sortBy==='goal')rows.sort(function(a,b){return b.gl-a.gl||b.pr-a.pr;});
   else if(sortBy==='pres')rows.sort(function(a,b){return b.pr-a.pr||b.gl-a.gl;});
+  else if(sortBy==='all')rows.sort(function(a,b){return b.ar-a.ar||b.ap-a.ap;});
   return rows;
 }
 function renderStats(){
@@ -436,14 +626,17 @@ function renderStats(){
     var tp=el('td',null,r.pr+(tot?' / '+tot:''));
     if(tot)tp.appendChild(el('span','pc',Math.round(100*r.pr/tot)+'%'));
     tr.appendChild(tp);
+    var ta=el('td',null,r.at?r.ap+' / '+r.at:'–');
+    if(r.at)ta.appendChild(el('span','pc',Math.round(100*r.ap/r.at)+'%'));
+    tr.appendChild(ta);
     tr.appendChild(el('td','gl',String(r.gl)));
     tb.appendChild(tr);
   });
 }
 function renderAll(){
-  renderSummary();renderMatches();renderStats();
+  renderSummary();renderMatches();renderTrainings();renderStats();
   $('pdf-ris').disabled=!matches.length;
-  $('pdf-stat').disabled=!matches.length||!players.length;
+  $('pdf-stat').disabled=!players.length||(!matches.length&&!trainings.length);
 }
 $('sortbar').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
@@ -456,6 +649,18 @@ $('sortbar').addEventListener('click',function(e){
 var cur=null,removed=false;
 $('e-tipo').innerHTML=Object.keys(TIPI).map(function(k){
   return '<button type="button" role="radio" aria-checked="false" data-v="'+k+'">'+TIPI[k]+'</button>';
+}).join('');
+$('trows').innerHTML=[0,1,2,3].map(function(i){
+  var n=i+1;
+  function side(k,label,who){
+    return '<div class="side"><span class="sl">'+label+'</span><div class="step">'+
+      '<button type="button" data-ti="'+i+'" data-side="'+k+'" data-act="minus" aria-label="Un goal in meno per '+who+' nel '+n+'° tempo">−</button>'+
+      '<output data-out="'+k+'" aria-label="Goal di '+who+' nel '+n+'° tempo">–</output>'+
+      '<button type="button" data-ti="'+i+'" data-side="'+k+'" data-act="plus" aria-label="Un goal in più per '+who+' nel '+n+'° tempo">+</button>'+
+      '</div></div>';
+  }
+  return '<div class="tempo" data-i="'+i+'"><div class="tempo-head"><strong>'+n+'° tempo</strong><span class="tbadge"></span></div>'+
+    '<div class="score">'+side('gf','Noi','noi')+'<span class="dash" aria-hidden="true">–</span>'+side('gs','Loro','gli avversari')+'</div></div>';
 }).join('');
 
 function buildRows(){
@@ -485,8 +690,10 @@ function refreshEditor(){
     row.querySelector('[data-act="minus"]').disabled=g===0;
     row.querySelector('[data-act="plus"]').disabled=g>=30;
   });
-  var np=presentCount(cur),ng=goalCount(cur);
+  var np=presentCount(cur),ng=goalCount(cur),nt=cur.tempi;
   $('e-count').textContent=np+' su '+players.length+' presenti · '+ng+' goal';
+  document.querySelectorAll('#e-tempi button').forEach(function(b){b.setAttribute('aria-checked',String(+b.dataset.v===nt));});
+  $('plain').hidden=!!nt;$('tempi-box').hidden=!nt;$('use-kids').hidden=!!nt;
   $('s-gf').textContent=cur.gf==null?'–':cur.gf;
   $('s-gs').textContent=cur.gs==null?'–':cur.gs;
   document.querySelectorAll('#score button').forEach(function(b){
@@ -494,7 +701,30 @@ function refreshEditor(){
     b.disabled=(b.dataset.act==='minus'&&!(v>0))||(b.dataset.act==='plus'&&v>=99);
   });
   $('use-kids').textContent='Usa i goal dei bambini ('+ng+')';
-  $('clear-score').disabled=cur.gf==null&&cur.gs==null;
+  if(nt){
+    document.querySelectorAll('#trows .tempo').forEach(function(box){
+      var i=+box.dataset.i;box.hidden=i>=nt;
+      if(i>=nt)return;
+      var x=cur.t[i];
+      box.querySelector('[data-out="gf"]').textContent=x.gf==null?'–':x.gf;
+      box.querySelector('[data-out="gs"]').textContent=x.gs==null?'–':x.gs;
+      box.querySelectorAll('button').forEach(function(b){
+        var v=x[b.dataset.side];
+        b.disabled=(b.dataset.act==='minus'&&!(v>0))||(b.dataset.act==='plus'&&v>=99);
+      });
+      var p=tempoPts(x);
+      box.querySelector('.tbadge').textContent=!p?'':(p[0]>p[1]?'Vinto · 1 punto':(p[0]<p[1]?'Perso · 0 punti':'Pari · 1 punto a testa'));
+    });
+    document.querySelectorAll('#e-modo button').forEach(function(b){b.setAttribute('aria-checked',String(b.dataset.v===cur.modo));});
+    $('f-res').textContent=cur.gf==null?'–':cur.gf+' – '+cur.gs;
+    var alt=tempoTotals(cur,cur.modo==='punti'?'goal':'punti');
+    $('f-note').textContent=cur.modo==='punti'
+      ?'Punti dei tempi: chi vince un tempo prende 1 punto, pareggio 1 punto a testa.'+(alt?' Goal totali: '+alt.f+' – '+alt.s+'.':'')
+      :'Totale dei goal di tutti i tempi.'+(alt?' Punti dei tempi: '+alt.f+' – '+alt.s+'.':'');
+    $('clear-score').disabled=!tempoTotals(cur,'goal');
+  }else{
+    $('clear-score').disabled=cur.gf==null&&cur.gs==null;
+  }
   document.querySelectorAll('#e-tipo button').forEach(function(b){b.setAttribute('aria-checked',String(b.dataset.v===cur.tipo));});
 }
 function changed(){saveMatches();renderAll();}
@@ -514,6 +744,35 @@ $('e-tipo').addEventListener('click',function(e){
   cur.tipo=(cur.tipo===b.dataset.v)?'':b.dataset.v;
   refreshEditor();changed();
 });
+/* suddivisione in tempi (facoltativa) */
+$('e-tempi').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b||!cur)return;
+  var n=+b.dataset.v,prev=cur.tempi;
+  if(n===prev)return;
+  cur.tempi=n;
+  if(n)recompute(cur);
+  else if(prev){
+    /* tornando alla partita intera il risultato diventa il totale dei goal dei tempi */
+    var rg=tempoTotals({tempi:prev,t:cur.t},'goal');
+    cur.gf=rg?rg.f:null;cur.gs=rg?rg.s:null;
+  }
+  refreshEditor();changed();
+});
+$('e-modo').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b||!cur)return;
+  cur.modo=b.dataset.v==='punti'?'punti':'goal';
+  recompute(cur);refreshEditor();changed();
+});
+$('trows').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b||!cur)return;
+  var i=+b.dataset.ti,k=b.dataset.side,o=(k==='gf')?'gs':'gf',x=cur.t[i],v=x[k];
+  if(b.dataset.act==='plus'){
+    x[k]=Math.min(99,(v==null?0:v)+1);
+    if(x[o]==null)x[o]=0;
+  }else if(v>0)x[k]=v-1;
+  recompute(cur);refreshEditor();changed();
+});
+/* risultato di una partita intera */
 $('score').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b||!cur)return;
   var k=b.dataset.side,o=(k==='gf')?'gs':'gf',v=cur[k];
@@ -530,7 +789,8 @@ $('use-kids').addEventListener('click',function(){
 });
 $('clear-score').addEventListener('click',function(){
   if(!cur)return;
-  cur.gf=null;cur.gs=null;
+  if(cur.tempi){cur.t=blankT();recompute(cur);}
+  else{cur.gf=null;cur.gs=null;}
   refreshEditor();changed();
 });
 $('prows').addEventListener('click',function(e){
@@ -565,7 +825,8 @@ twoStep($('m-del'),'Conferma eliminazione',function(){
 $('m-done').addEventListener('click',function(){$('mdlg').close();});
 $('mdlg').addEventListener('close',function(){
   if(cur&&!removed){
-    var empty=!cur.data&&!cur.avversario&&!cur.note&&!cur.tipo&&cur.gf==null&&cur.gs==null&&!Object.keys(cur.pres).length;
+    var hasT=cur.t.some(function(x){return x.gf!=null||x.gs!=null;});
+    var empty=!cur.data&&!cur.avversario&&!cur.note&&!cur.tipo&&cur.gf==null&&cur.gs==null&&!hasT&&!Object.keys(cur.pres).length;
     if(empty){var id=cur.id;matches=matches.filter(function(m){return m.id!==id;});}
     sortMatches();saveMatches();
   }
@@ -577,7 +838,7 @@ $('mlist').addEventListener('click',function(e){
   if(m)openEditor(m);
 });
 $('new-match').addEventListener('click',function(){
-  var m={id:newId(),data:todayIso(),avversario:'',tipo:'',note:'',gf:null,gs:null,pres:{},goal:{}};
+  var m=blankMatch();m.data=todayIso();
   matches.push(m);sortMatches();saveMatches();renderAll();openEditor(m);
 });
 
@@ -590,7 +851,8 @@ $('from-form').addEventListener('click',function(){
     var ids=players.filter(function(p){return f.sel[p.id]===n;}).map(function(p){return p.id;});
     if(!ids.length)return;
     var g=(f.g&&f.g[n])||{};
-    var rec={id:newId(),data:str(f.data),avversario:str(g.avversario).trim(),tipo:TIPI[g.tipo]?g.tipo:'',note:'',gf:null,gs:null,pres:{},goal:{}};
+    var rec=blankMatch();
+    rec.data=str(f.data);rec.avversario=str(g.avversario).trim();rec.tipo=TIPI[g.tipo]?g.tipo:'';
     ids.forEach(function(id){rec.pres[id]=1;});
     var dup=rec.data&&matches.some(function(x){return x.data===rec.data&&x.avversario===rec.avversario&&x.tipo===rec.tipo;});
     if(dup){skipped++;return;}
@@ -599,6 +861,81 @@ $('from-form').addEventListener('click',function(){
   sortMatches();saveMatches();renderAll();
   if(made)toast(made===1?'Creata 1 partita dalla formazione.':'Create '+made+' partite dalla formazione.');
   else toast(skipped?'Le partite di questa formazione ci sono già.':'Nella formazione non ci sono bambini convocati.');
+});
+
+/* ---------- scheda allenamento ---------- */
+var tcur=null,tremoved=false;
+function buildTRows(){
+  var box=$('tr-rows');box.textContent='';
+  if(!players.length){box.appendChild(el('p','empty','Nessun giocatore in rosa.'));return;}
+  players.forEach(function(p){
+    var row=el('div','prow simple');row.dataset.id=p.id;row.setAttribute('role','listitem');
+    var who=el('div','who');who.appendChild(el('strong','sn',p.cognome));who.appendChild(el('span','fn',p.nome));
+    var pb=el('button','pbtn','Presente');pb.type='button';pb.setAttribute('aria-label','Presenza di '+p.nome+' '+p.cognome);
+    row.appendChild(who);row.appendChild(pb);
+    box.appendChild(row);
+  });
+}
+function refreshT(){
+  document.querySelectorAll('#tr-rows .prow').forEach(function(row){
+    var v=tcur.pres[row.dataset.id];
+    row.dataset.p=v===1?'1':(v===0?'0':'x');
+    var pb=row.querySelector('.pbtn');
+    pb.setAttribute('aria-pressed',String(v===1));
+    pb.dataset.x=v===undefined?'1':'0';
+    pb.textContent=v===1?'Presente':(v===0?'Assente':'Non conteggiato');
+  });
+  var c=trainCount(tcur);
+  $('tr-count').textContent=c.pr+' su '+c.tot+' presenti';
+}
+function openTraining(t){
+  tcur=t;tremoved=false;
+  $('tr-data').value=t.data;$('tr-note').value=t.note;
+  buildTRows();refreshT();
+  $('tdlg').showModal();
+  $('tdlg').querySelector('.sheet-body').scrollTop=0;
+}
+function tChanged(){saveTrainings();renderAll();}
+$('tr-data').addEventListener('input',function(){if(!tcur)return;tcur.data=this.value;tChanged();});
+$('tr-note').addEventListener('input',function(){if(!tcur)return;tcur.note=this.value;saveTrainings();});
+$('tr-rows').addEventListener('click',function(e){
+  var b=e.target.closest('.pbtn');if(!b||!tcur)return;
+  var id=b.closest('.prow').dataset.id;
+  tcur.pres[id]=(tcur.pres[id]===1)?0:1;
+  refreshT();tChanged();
+});
+$('tr-in').addEventListener('click',function(){
+  if(!tcur)return;
+  players.forEach(function(p){tcur.pres[p.id]=1;});
+  refreshT();tChanged();
+});
+twoStep($('tr-out'),'Tocca ancora: segna tutti assenti',function(){
+  if(!tcur)return;
+  players.forEach(function(p){tcur.pres[p.id]=0;});
+  refreshT();tChanged();
+});
+twoStep($('tr-del'),'Conferma eliminazione',function(){
+  if(!tcur)return;
+  var id=tcur.id;
+  trainings=trainings.filter(function(t){return t.id!==id;});
+  tremoved=true;saveTrainings();$('tdlg').close();toast('Allenamento eliminato');
+});
+$('tr-done').addEventListener('click',function(){$('tdlg').close();});
+$('tdlg').addEventListener('close',function(){
+  if(tcur&&!tremoved){sortTrainings();saveTrainings();}
+  tcur=null;renderAll();
+});
+$('tlist').addEventListener('click',function(e){
+  var b=e.target.closest('.mcard');if(!b)return;
+  var t=trainings.filter(function(x){return x.id===b.dataset.tid;})[0];
+  if(t)openTraining(t);
+});
+/* un nuovo allenamento parte con tutti presenti: poi tocchi solo gli assenti */
+$('new-train').addEventListener('click',function(){
+  if(!players.length){toast('La rosa è vuota: aggiungi i giocatori dalla pagina Formazioni.');return;}
+  var t={id:newId(),data:todayIso(),note:'',pres:{}};
+  players.forEach(function(p){t.pres[p.id]=1;});
+  trainings.push(t);sortTrainings();saveTrainings();renderAll();openTraining(t);
 });
 
 /* ---------- PDF: risultati e statistiche ---------- */
@@ -657,16 +994,17 @@ function buildReport(JsPDF,d){
   y+=15+9;
   drawHead();
 
+  function resLines(r){return 1+(r.tempi?0.85:0)+(r.punti?0.8:0);}
   function measure(r){
     if(d.kind==='stat')return 9.6;
     font('normal',8.5);
     var a=doc.splitTextToSize(r.avversario||'Avversario da definire',cols[2].w-6).length;
     font('normal',8);
     var m=doc.splitTextToSize(r.marcatori||'',cols[5].w-6).length;
-    return Math.max(9,Math.max(a,m)*3.8+4.6);
+    return Math.max(9,Math.max(a,m,resLines(r))*3.8+4.6);
   }
   function drawRis(r){
-    var base=y+5.8;
+    var base=y+5.8,cx=colX(3)+cols[3].w/2;
     font('normal',8.5);ink(NAVY);
     doc.text(r.data,colX(0)+3,base);
     doc.text(r.tipo,colX(1)+3,base);
@@ -674,31 +1012,45 @@ function buildReport(JsPDF,d){
     doc.splitTextToSize(r.avversario||'Avversario da definire',cols[2].w-6).forEach(function(t,i){doc.text(t,colX(2)+3,base+i*3.8);});
     if(r.res){
       var col=r.esito==='V'?C1:(r.esito==='P'?C2:NAVY);
-      font('bold',11);ink(col);doc.text(r.res,colX(3)+cols[3].w/2,base+0.4,{align:'center'});
+      font('bold',11);ink(col);doc.text(r.res,cx,base+0.4,{align:'center'});
       font('bold',8);doc.text({V:'Vinta',N:'Pari',P:'Persa'}[r.esito],colX(4)+cols[4].w/2,base,{align:'center'});
     }else{
-      font('normal',9);ink(GREY);doc.text('-',colX(3)+cols[3].w/2,base,{align:'center'});
+      font('normal',9);ink(GREY);doc.text('-',cx,base,{align:'center'});
     }
+    var yy=base+3.9;
+    if(r.tempi){
+      var fs=6.8;font('normal',fs);ink(GREY);
+      while(doc.getTextWidth(r.tempi)>cols[3].w-2&&fs>4.6){fs-=0.4;font('normal',fs);}
+      doc.text(r.tempi,cx,yy,{align:'center'});yy+=3.2;
+    }
+    if(r.punti){font('normal',6);ink(GREY);doc.text('punti dei tempi',cx,yy,{align:'center'});}
     font('normal',8);ink(GREY);
     doc.splitTextToSize(r.marcatori||'',cols[5].w-6).forEach(function(t,i){doc.text(t,colX(5)+3,base+i*3.8);});
   }
+  function bar(ci,p,ok,color,base){
+    var bx=colX(ci)+3,bw2=cols[ci].w-14;
+    fill(SOFT);doc.roundedRect(bx,y+3.4,bw2,3,1.5,1.5,'F');
+    if(ok&&p>0){fill(color);doc.roundedRect(bx,y+3.4,Math.max(3,bw2*p),3,1.5,1.5,'F');}
+    font('normal',8);ink(GREY);doc.text(ok?Math.round(p*100)+'%':'-',bx+bw2+2,base);
+  }
   function drawStat(r){
     var base=y+6.1;
-    font('bold',8.8);ink(NAVY);
-    var sn=doc.splitTextToSize(r.cognome.toUpperCase(),cols[0].w-6)[0]||'';
+    font('bold',8.4);ink(NAVY);
+    var sn=doc.splitTextToSize(r.cognome.toUpperCase(),cols[0].w-5)[0]||'';
     doc.text(sn,colX(0)+3,base);
     var wsn=doc.getTextWidth(sn);
-    font('normal',8.8);
-    var nm=doc.splitTextToSize(r.nome,Math.max(8,cols[0].w-6-wsn-1.8))[0]||'';
-    doc.text(nm,colX(0)+3+wsn+1.8,base);
-    ink(NAVY);doc.text(d.tot?r.pr+' / '+d.tot:'-',colX(1)+cols[1].w/2,base,{align:'center'});
-    var bx=colX(2)+3,bw2=cols[2].w-18,pct=d.tot?r.pr/d.tot:0;
-    fill(SOFT);doc.roundedRect(bx,y+3.4,bw2,3,1.5,1.5,'F');
-    if(pct>0){fill(C1);doc.roundedRect(bx,y+3.4,Math.max(3,bw2*pct),3,1.5,1.5,'F');}
-    font('normal',8);ink(GREY);doc.text(d.tot?Math.round(pct*100)+'%':'-',bx+bw2+2,base);
-    font('bold',13);ink(r.gl?C1:GREY);doc.text(String(r.gl),colX(3)+cols[3].w/2,base+0.8,{align:'center'});
-    font('normal',8.8);ink(NAVY);
-    doc.text(r.pr?(r.gl/r.pr).toFixed(2).replace('.',','):'-',colX(4)+cols[4].w/2,base,{align:'center'});
+    font('normal',8.4);
+    var nm=doc.splitTextToSize(r.nome,Math.max(6,cols[0].w-5-wsn-1.6))[0]||'';
+    doc.text(nm,colX(0)+3+wsn+1.6,base);
+    font('normal',8.6);ink(NAVY);
+    doc.text(d.tot?r.pr+' / '+d.tot:'-',colX(1)+cols[1].w/2,base,{align:'center'});
+    bar(2,d.tot?r.pr/d.tot:0,d.tot>0,C1,base);
+    font('normal',8.6);ink(NAVY);
+    doc.text(r.at?r.ap+' / '+r.at:'-',colX(3)+cols[3].w/2,base,{align:'center'});
+    bar(4,r.at?r.ap/r.at:0,r.at>0,C2,base);
+    font('bold',13);ink(r.gl?C1:GREY);doc.text(String(r.gl),colX(5)+cols[5].w/2,base+0.8,{align:'center'});
+    font('normal',8.2);ink(NAVY);
+    doc.text(r.pr?(r.gl/r.pr).toFixed(2).replace('.',','):'-',colX(6)+cols[6].w/2,base,{align:'center'});
   }
   d.rows.forEach(function(r){
     var h=measure(r);
@@ -740,41 +1092,63 @@ $('pdf-ris').addEventListener('click',function(){
     var ka=a.data||'9999-99-99',kb=b.data||'9999-99-99';
     return ka<kb?-1:ka>kb?1:(a.id<b.id?-1:a.id>b.id?1:0);
   });
-  var v=0,n=0,p=0,gf=0,gs=0;
+  var v=0,n=0,p=0,gf=0,gs=0,gp=0;
   var rows=list.map(function(m){
-    var o=outcome(m);
-    if(o){gf+=m.gf;gs+=m.gs;if(o==='V')v++;else if(o==='N')n++;else p++;}
+    var o=outcome(m),rg=realGoals(m);
+    if(o){if(o==='V')v++;else if(o==='N')n++;else p++;}
+    if(rg){gp++;gf+=rg.f;gs+=rg.s;}
     var sc=players.filter(function(x){return m.goal[x.id];})
       .sort(function(a,b){return m.goal[b.id]-m.goal[a.id]||a.cognome.localeCompare(b.cognome,'it');})
       .map(function(x){return x.cognome+' '+x.nome.charAt(0)+'.'+(m.goal[x.id]>1?' ('+m.goal[x.id]+')':'');}).join(', ');
-    return {data:m.data?dmy(m.data):'-',tipo:TIPI[m.tipo]||'-',avversario:m.avversario.trim(),res:o?m.gf+' - '+m.gs:'',esito:o,marcatori:sc};
+    return {data:m.data?dmy(m.data):'-',tipo:TIPI[m.tipo]||'-',avversario:m.avversario.trim(),res:o?m.gf+' - '+m.gs:'',esito:o,
+      tempi:tempiStr(m,'-'),punti:!!(o&&m.tempi&&m.modo==='punti'),marcatori:sc};
   });
   var played=v+n+p,d=reportBase();
   d.kind='ris';d.title='RISULTATI';d.subtitle='Tutte le partite registrate, in ordine di data';
-  d.cols=[{t:'DATA',w:22},{t:'TIPO',w:24},{t:'AVVERSARIO',w:50},{t:'RISULTATO',w:20,a:'c'},{t:'ESITO',w:16,a:'c'},{t:'MARCATORI',w:54}];
-  d.sum=[['Partite',String(list.length)],['Vinte / pari / perse',played?v+' / '+n+' / '+p:'-'],['Goal fatti',played?String(gf):'-'],['Goal subiti',played?String(gs):'-']];
+  d.cols=[{t:'DATA',w:20},{t:'TIPO',w:22},{t:'AVVERSARIO',w:44},{t:'RISULTATO',w:30,a:'c'},{t:'ESITO',w:14,a:'c'},{t:'MARCATORI',w:56}];
+  d.sum=[['Partite',String(list.length)],['Vinte / pari / perse',played?v+' / '+n+' / '+p:'-'],['Goal fatti',gp?String(gf):'-'],['Goal subiti',gp?String(gs):'-']];
   d.rows=rows;
   makeReport(d,'risultati-partite');
 });
 $('pdf-stat').addEventListener('click',function(){
-  if(!matches.length||!players.length)return;
+  if(!players.length||(!matches.length&&!trainings.length))return;
   var rows=statRows(),tot=matches.length,pres=0,goals=0;
   rows.forEach(function(r){pres+=r.pr;goals+=r.gl;});
-  var d=reportBase();
+  var ta=trainStats(),d=reportBase();
   d.kind='stat';d.title='STATISTICHE';d.tot=tot;
-  d.subtitle='Presenze e goal dei bambini, ordinati per '+({nome:'cognome',goal:'goal',pres:'presenze'}[sortBy]);
-  d.cols=[{t:'GIOCATORE',w:64},{t:'PRESENZE',w:26,a:'c'},{t:'% PRESENZE',w:50},{t:'GOAL',w:22,a:'c'},{t:'GOAL / PRES.',w:24,a:'c'}];
-  d.sum=[['Partite',String(tot)],['Bambini in rosa',String(players.length)],['Presenti a partita',(Math.round(pres/tot*10)/10).toString().replace('.',',')],['Goal dei bambini',String(goals)]];
-  d.rows=rows.map(function(r){return {cognome:r.p.cognome,nome:r.p.nome,pr:r.pr,gl:r.gl};});
+  d.subtitle='Ordinati per '+({nome:'cognome',goal:'goal',pres:'presenze alle partite',all:'presenze agli allenamenti'}[sortBy])+'. G / P = goal per presenza in partita.';
+  d.cols=[{t:'GIOCATORE',w:48},{t:'PARTITE',w:20,a:'c'},{t:'% PARTITE',w:34},{t:'ALLENAMENTI',w:22,a:'c'},{t:'% ALLEN.',w:34},{t:'GOAL',w:14,a:'c'},{t:'G / P',w:14,a:'c'}];
+  d.sum=[['Partite / allenamenti',tot+' / '+trainings.length],['Presenti a partita',tot?(Math.round(pres/tot*10)/10).toString().replace('.',','):'-'],['Presenza allenamenti',ta.tot?Math.round(100*ta.pr/ta.tot)+'%':'-'],['Goal dei bambini',String(goals)]];
+  d.rows=rows.map(function(r){return {cognome:r.p.cognome,nome:r.p.nome,pr:r.pr,gl:r.gl,ap:r.ap,at:r.at};});
   makeReport(d,'statistiche-presenze-goal');
 });
 
 /* ---------- backup ---------- */
+function paintBackup(){
+  var iso=readLS(KB),p=$('bk-last');
+  if(typeof iso==='string'&&iso){
+    var d=new Date(iso);
+    if(!isNaN(d.getTime())){
+      p.textContent='Ultimo backup creato: '+z2(d.getDate())+'/'+z2(d.getMonth()+1)+'/'+d.getFullYear()+' alle '+z2(d.getHours())+':'+z2(d.getMinutes())+'.';
+      return;
+    }
+  }
+  p.textContent='Nessun backup ancora. Salvane uno prima di cambiare telefono o ricreare l’icona sulla Home.';
+}
 $('bk-save').addEventListener('click',function(){
-  var data={app:'formazioni-primi-calci',version:1,savedAt:new Date().toISOString(),players:players,match:readLS(KM)||undefined,team:team,logo:logo||undefined,matches:matches};
-  var d=new Date(),p=function(n){return (n<10?'0':'')+n;};
-  saveBlob(new Blob([JSON.stringify(data)],{type:'application/json'}),'formazioni-backup-'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'.json');
-  toast('Backup creato: lo trovi nei download.');
+  var data={app:'formazioni-primi-calci',version:1,savedAt:new Date().toISOString(),players:players,match:readLS(KM)||undefined,team:team,logo:logo||undefined,matches:matches,trainings:trainings};
+  var d=new Date();
+  var name='formazioni-backup-'+d.getFullYear()+'-'+z2(d.getMonth()+1)+'-'+z2(d.getDate())+'.json';
+  var blob;
+  try{blob=new Blob([JSON.stringify(data)],{type:'application/json'});}
+  catch(err){toast('Non sono riuscito a preparare il backup.');return;}
+  deliverFile(blob,name,['application/json','text/plain']).then(function(r){
+    if(r==='abort'){toast('Backup annullato.');return;}
+    writeLS(KB,new Date().toISOString());paintBackup();
+    toast(r==='shared'?'Backup pronto: scegli “Salva su File” per conservarlo.':'Backup creato: lo trovi nei download.');
+  },function(err){
+    toast('Backup non riuscito'+(err&&err.name?' ('+err.name+')':'')+'. Riprova aprendo il sito da Safari.');
+  });
 });
 $('bk-load').addEventListener('click',function(){$('bk-file').click();});
 $('bk-file').addEventListener('change',function(){
@@ -786,8 +1160,8 @@ $('bk-file').addEventListener('change',function(){
     try{
       var d=JSON.parse(fr.result);
       var list=Array.isArray(d)?d:d.players;
-      if(!Array.isArray(list)&&!Array.isArray(d.matches))throw new Error('formato');
-      var np=0,nm=0;
+      if(!Array.isArray(list)&&!Array.isArray(d.matches)&&!Array.isArray(d.trainings))throw new Error('formato');
+      var np=0,nm=0,nt=0;
       (Array.isArray(list)?list:[]).map(cleanPlayer).filter(Boolean).forEach(function(p){
         var old=find(p.id);
         if(old){Object.keys(p).forEach(function(k){if(k!=='id'&&p[k])old[k]=p[k];});}else players.push(p);
@@ -801,20 +1175,27 @@ $('bk-file').addEventListener('change',function(){
           nm++;
         });
         if(nm){sortMatches();saveMatches();}
+        (Array.isArray(d.trainings)?d.trainings:[]).map(cleanTraining).filter(Boolean).forEach(function(t){
+          var i=-1;trainings.forEach(function(x,k){if(x.id===t.id)i=k;});
+          if(i>=0)trainings[i]=t;else trainings.push(t);
+          nt++;
+        });
+        if(nt){sortTrainings();saveTrainings();}
         if(d.team&&typeof d.team==='object'){Object.keys(team).forEach(function(k){team[k]=str(d.team[k]);});writeLS(KT,team);}
         var lg=cleanLogo(d.logo);if(lg){logo=lg;writeLS(KL,logo);}
       }
       paintHead();renderAll();
-      toast('Importati '+np+' giocatori e '+nm+' partite.');
+      toast('Importati '+np+' giocatori, '+nm+' partite e '+nt+' allenamenti.');
     }catch(err){toast('Questo file non è un backup valido.');}
   };
   fr.readAsText(f);
 });
 
 window.addEventListener('pageshow',function(e){
-  if(e.persisted&&!cur){load();paintHead();renderAll();}
+  if(e.persisted&&!cur&&!tcur){load();paintHead();renderAll();paintBackup();}
 });
-load();paintHead();renderAll();
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+load();paintHead();renderAll();paintBackup();
 })();
 </script>
 </body>

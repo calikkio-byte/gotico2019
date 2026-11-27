@@ -216,7 +216,8 @@ dialog::backdrop{background:rgba(8,14,24,.55)}
       <button type="button" class="btn wide" id="reset">Nuova formazione</button>
       <div class="backup">
         <h3>Backup</h3>
-        <p class="hint">I dati restano solo su questo dispositivo. Salva un backup ogni tanto e usa Ripristina per importare una rosa o cambiare telefono.</p>
+        <p class="hint">I dati restano solo su questo dispositivo. Salva un backup ogni tanto e usa Ripristina per importare una rosa o cambiare telefono. Su iPhone scegli “Salva su File”.</p>
+        <p class="hint" id="bk-last"></p>
         <div class="two">
           <button type="button" class="btn" id="bk-save">Salva backup</button>
           <button type="button" class="btn" id="bk-load">Ripristina</button>
@@ -420,7 +421,7 @@ function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=c
 var CAM='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 
 /* ---------- memoria del dispositivo ---------- */
-var KP='formazioni.players.v1',KM='formazioni.match.v1',KT='formazioni.team.v1',KL='formazioni.logo.v1',KG='formazioni.matches.v1';
+var KP='formazioni.players.v1',KM='formazioni.match.v1',KT='formazioni.team.v1',KL='formazioni.logo.v1',KG='formazioni.matches.v1',KA='formazioni.trainings.v1',KB='formazioni.lastbackup.v1';
 function readLS(k){try{var v=localStorage.getItem(k);return v?JSON.parse(v):null;}catch(e){return null;}}
 function writeLS(k,v){
   try{localStorage.setItem(k,JSON.stringify(v));return true;}
@@ -501,11 +502,31 @@ function twoStep(btn,armedLabel,action){
     clearTimeout(timer);btn.dataset.arm='0';btn.textContent=base;action();
   });
 }
+function deliverFile(blob,name,types){
+  return new Promise(function(resolve,reject){
+    try{
+      if(navigator.share&&navigator.canShare){
+        var kinds=types||[blob.type];
+        for(var i=0;i<kinds.length;i++){
+          var f=new File([blob],name,{type:kinds[i]});
+          if(navigator.canShare({files:[f]})){
+            navigator.share({files:[f],title:name}).then(function(){resolve('shared');},function(err){
+              if(err&&err.name==='AbortError'){resolve('abort');return;}
+              try{saveBlob(blob,name);resolve('download');}catch(e2){reject(e2);}
+            });
+            return;
+          }
+        }
+      }
+    }catch(e){}
+    try{saveBlob(blob,name);resolve('download');}catch(e3){reject(e3);}
+  });
+}
 function saveBlob(blob,name){
-  var a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);a.download=name;a.hidden=true;
+  var url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=name;a.rel='noopener';a.style.display='none';
   document.body.appendChild(a);a.click();
-  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);
+  setTimeout(function(){URL.revokeObjectURL(url);a.remove();},60000);
 }
 function savePlayers(){return writeLS(KP,players);}
 function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(flushMatch,250);}
@@ -800,12 +821,28 @@ $('share').addEventListener('click',function(){
 /* ---------- backup ---------- */
 $('bk-save').addEventListener('click',function(){
   flushMatch();
-  var data={app:'formazioni-primi-calci',version:1,savedAt:new Date().toISOString(),players:players,match:match,team:team,logo:logo||undefined,matches:readLS(KG)||[]};
+  var data={app:'formazioni-primi-calci',version:1,savedAt:new Date().toISOString(),players:players,match:match,team:team,logo:logo||undefined,matches:readLS(KG)||[],trainings:readLS(KA)||[]};
   var d=new Date(),pad=function(n){return (n<10?'0':'')+n;};
   var name='formazioni-backup-'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'.json';
-  saveBlob(new Blob([JSON.stringify(data)],{type:'application/json'}),name);
-  toast('Backup creato: lo trovi nei download.');
+  var blob;
+  try{blob=new Blob([JSON.stringify(data)],{type:'application/json'});}
+  catch(err){toast('Non sono riuscito a preparare il backup.');return;}
+  deliverFile(blob,name,['application/json','text/plain']).then(function(r){
+    if(r==='abort'){toast('Backup annullato.');return;}
+    try{localStorage.setItem(KB,JSON.stringify(new Date().toISOString()));}catch(e){}
+    paintBackup();
+    toast(r==='shared'?'Backup pronto: scegli “Salva su File” per conservarlo.':'Backup creato: lo trovi nei download.');
+  },function(err){
+    toast('Backup non riuscito'+(err&&err.name?' ('+err.name+')':'')+'. Riprova aprendo il sito da Safari.');
+  });
 });
+function paintBackup(){
+  var p=$('bk-last'),iso=readLS(KB),pad=function(n){return (n<10?'0':'')+n;};
+  var d=typeof iso==='string'?new Date(iso):null;
+  p.textContent=(d&&!isNaN(d.getTime()))
+    ?'Ultimo backup creato: '+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' alle '+pad(d.getHours())+':'+pad(d.getMinutes())+'.'
+    :'Nessun backup ancora. Salvane uno prima di cambiare telefono o ricreare l’icona sulla Home.';
+}
 $('bk-load').addEventListener('click',function(){$('bk-file').click();});
 $('bk-file').addEventListener('change',function(){
   var f=this.files&&this.files[0];this.value='';
@@ -833,6 +870,15 @@ $('bk-file').addEventListener('change',function(){
         });
         writeLS(KG,have);
       }
+      if(!Array.isArray(d)&&Array.isArray(d.trainings)&&d.trainings.length){
+        var haveT=readLS(KA)||[];
+        d.trainings.forEach(function(t){
+          if(!t||typeof t!=='object'||typeof t.id!=='string')return;
+          var i=-1;haveT.forEach(function(x,k){if(x&&x.id===t.id)i=k;});
+          if(i>=0)haveT[i]=t;else haveT.push(t);
+        });
+        writeLS(KA,haveT);
+      }
       if(!Array.isArray(d)){var lg=cleanLogo(d.logo);if(lg){logo=lg;writeLS(KL,logo);paintLogo();}}
       if(!Array.isArray(d)&&d.team&&typeof d.team==='object'){TEAM_F.forEach(function(f){team[f[1]]=str(d.team[f[1]]);});writeLS(KT,team);fillTeam();}
       sortPlayers();savePlayers();buildList();
@@ -844,6 +890,7 @@ $('bk-file').addEventListener('change',function(){
 
 fillTeam();
 paintLogo();
+paintBackup();
 fillMatch();
 buildList();
 checkStorage();
